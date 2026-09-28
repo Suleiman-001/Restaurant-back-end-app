@@ -95,40 +95,6 @@ app.use(session(sessionConfig));
 //passport.deserializeUser(User.deserializeUser());
 
 
-// Creating roles(user, moderator, admin)
-function initial() {
-  // estimatedDocumentCount is a method that returns a fast, approximate count of documents in a collection by reading collection metadata instead of scanning all documents
-  Role.estimatedDocumentCount((err, count) => {
-    if (!err && count === 0) {
-      new Role({
-        name: 'user'
-      }).save(err => {
-        if (err) {
-          console.log('error', err);
-        }
-
-        console.log('added "user" to roles collection');
-      });
-      new Role({
-        name: 'moderator'
-      }).save(err => {
-        if (err) {
-          console.log('error', err);
-        }
-        console.log('added "moderator" to roles collection');
-      });
-      new Role({
-        name: 'admin'
-      }).save(err => {
-        if (err) {
-          console.log('error', err);
-        }
-        console.log('added "admin" to roles collection');
-      });
-    }
-  });
-}
-
 // routes
 require('./app/routes/auth.routes')(app);
 require('./app/routes/user.routes')(app);
