@@ -21,8 +21,8 @@ const reservationRouter = require('./app/routes/reservations.routes');
 const db = require('./app/models');
 const Role = db.role
 
-const dbUrl = 'mongodb://127.0.0.1:27017/amaken';
-console.log(dbUrl)
+//const dbUrl = 'mongodb://127.0.0.1:27017/amaken';
+const dbUrl = process.env.DB_URL;
 mongoose.connect(dbUrl)
 
 const dbM = mongoose.connection;
