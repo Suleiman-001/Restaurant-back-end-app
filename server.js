@@ -1,3 +1,8 @@
+// If we're not in a production environment, load environment variables from a .env file
+if (process.env.NODE_ENV !== "production") {
+  require('dotenv').config();
+}
+
 const createError = require('http-errors');
 const express = require('express');
 const path = require('path');
@@ -60,10 +65,13 @@ app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Set the session secret from an environment variable, or fall back to a default (insecure) value
+const secret = process.env.SECRET || 'thisshouldbeabettersecret!';
+
 // Settings object for the session ID cookie
 const sessionConfig = {
   name: 'blah',
-  secret: 'thisShouldBeASecrete',
+  secret,
   resave: false,
   saveUninitialized: false,
   cookie: {
@@ -148,8 +156,5 @@ app.use(function (err, req, res, next) {
   res.render('error');
 });
 
-const port = 8080;
-app.listen(port, () => {
-  console.log(`Serving on port ${port}`)
-});
+module.exports = app;
 
