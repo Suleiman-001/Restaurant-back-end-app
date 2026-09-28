@@ -31,21 +31,6 @@ dbM.once('open', () => {
   console.log('Database connected');
 });
 
-// Connecting to the database(mongodb)
-//db.mongoose
-//  .connect(`mongodb://${dbConfig.HOST}:${dbConfig.PORT}/${dbConfig.DB}`, {
-//    useNewUrlParser: true,
-//    useUnifiedTopology: true
-//  })
-//  .then(() => {
-//    console.log("Successfully connect to MongoDB.");
-//    initial();
-//  })
-//  .catch(err => {
-//    console.error("Connection error", err);
-//    process.exit();
-//  });
-//
 const app = express();
 
 const corsOptions = {
