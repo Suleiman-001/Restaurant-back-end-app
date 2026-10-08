@@ -7,6 +7,10 @@ a {
   color: #00B7FF;
 }
 
-img {
+
+.background-image {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
 }
