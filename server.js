@@ -11,18 +11,20 @@ const logger = require('morgan');
 const ejsMate = require('ejs-mate');
 const mongoose = require('mongoose');
 const session = require('express-session');
+const helmet = require('helmet');
 //const passport = require('passport');
 //const LocalStrategy = require('passport-local');
 const cors = require('cors');
-
+const apicache = require('apicache');
+const rateLimit = require('express-rate-limit');
 
 const reservationRouter = require('./app/routes/reservations.routes');
 
 const db = require('./app/models');
 const Role = db.role
 
-//const dbUrl = 'mongodb://127.0.0.1:27017/amaken';
-const dbUrl = process.env.DB_URL;
+const dbUrl = 'mongodb://127.0.0.1:27017/amaken';
+//const dbUrl = process.env.DB_URL;
 mongoose.connect(dbUrl)
 
 const dbM = mongoose.connection;
@@ -32,12 +34,21 @@ dbM.once('open', () => {
 });
 
 const app = express();
+const cache = apicache.middleware;
 
 const corsOptions = {
-  origin: 'http://localhost:8081'
+  origin: process.env.ALLOWED_ORIGIN.split(','),
+  allowedHeaders: ['x-access-token', 'Origin', 'Content-Type', 'Accept', 'Authorization']
 };
 
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: 15,
+})
+
 app.use(cors(corsOptions));
+app.use(limiter);
+app.use(cache('5 minutes'));
 
 // view engine setup
 app.engine('ejs', ejsMate);
@@ -49,6 +60,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
+app.use(helmet());
 
 // Set the session secret from an environment variable, or fall back to a default (insecure) value
 const secret = process.env.SECRET || 'thisshouldbeabettersecret!';
