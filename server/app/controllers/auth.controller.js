@@ -145,3 +145,15 @@ exports.logoutAll = wrap(async (req, res) => {
     res.clearCookie(REFRESH_COOKIE, clearOptions);
     res.status(204).end();
 })
+
+exports.me = wrap(async (req, res) => {
+    const user = await User.findById(req.userId).populate('roles', 'name');
+    if (!user) throw createError(401, 'User no longer exists');
+
+    res.json({
+        _id: user._id,
+        username: user.username,
+        email: user.email,
+        roles: user.roles.map(role => 'ROLE_' + role.name.toUpperCase())
+    });
+});
