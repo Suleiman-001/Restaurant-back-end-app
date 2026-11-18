@@ -9,6 +9,12 @@ module.exports = function (app) {
         );
         next();
     });
+    app.get(
+        '/api/auth/me',
+        [
+            authJwt.verifyToken
+        ], controller.me
+    )
     app.post(
         '/api/auth/signup',
         [
