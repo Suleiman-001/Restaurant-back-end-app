@@ -1,4 +1,3 @@
-const config = require('../config/auth.config');
 const db = require('../models');
 const User = db.user;
 const Role = db.role;
@@ -7,9 +6,6 @@ const { REFRESH_TTL_MS, signAccessToken, issueRefreshToken,
     rotateRefreshToken, revokeByToken } = require('../services/token.service');
 const createError = require('http-errors');
 const wrap = require('../utils/wrap');
-
-
-const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 
 const REFRESH_COOKIE = 'refreshToken';
@@ -20,7 +16,7 @@ const cookieOptions = {
     path: '/api/auth',                                 // only sent to /api/auth/*
     maxAge: REFRESH_TTL_MS
 };
-const { maxAge, ...clearOptions } = cookieOptions;     // clearing needs the same attributes
+const { ...clearOptions } = cookieOptions;     // clearing needs the same attributes
 
 // One design tradeoff: saying “that email is already in use” tells a stranger whether an email address has an account. This is called account enumeration. For usernames it’s usually accepted, since people need to know a name is taken. For email, stricter apps always reply “check your inbox” and send a message either way. You can leave it for now, but it’s good to know.
 
