@@ -12,11 +12,13 @@ router.route('/reservation')
   .post(authJwt.verifyToken, controllers.newReservation)
 
 router.route('/reservation/:reservationId')
+  .get(authJwt.verifyToken, controllers.showReservation)
   .put(authJwt.verifyToken, controllers.editReservation)
   .delete(authJwt.verifyToken, controllers.deleteResevation)
 
 
 router.route('/reservation/admin/:reservationId')
+  .get([authJwt.verifyToken, authJwt.isModOrAdmin], controllers.showReservationAdmin)
   .put([authJwt.verifyToken, authJwt.isAdmin], controllers.editReservationAdmin)
   .delete([authJwt.verifyToken, authJwt.isAdmin], controllers.deleteResevationAdmin)
 
