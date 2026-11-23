@@ -10,8 +10,6 @@ const { combineDateTime } = require('../utils/datetime');
 
 const ALLOWED_FIELDS = ['name', 'date', 'people', 'phoneNumber', 'email', 'event'];
 
-const EDITABLE_FIELDS = ['name', 'phoneNumber', 'email', 'event'];
-
 
 function pickAllowed(body = {}, fields = ALLOWED_FIELDS) {
     const data = {};
@@ -74,6 +72,16 @@ module.exports.editReservation = wrap(async (req, res) => {
     res.json(reservation);
 });
 
+module.exports.showReservation = wrap(async (req, res) => {
+    const { reservationId } = req.params;
+    requireValidId(reservationId);
+
+    const reservation = await Reservation.findOne({ _id: reservationId, user: req.userId }).lean();
+    if (!reservation) throw createError(404, 'Reservation not found');
+
+    res.json(reservation);
+});
+
 module.exports.deleteResevation = wrap(async (req, res) => {
     const { reservationId } = req.params;
     requireValidId(reservationId);
@@ -91,6 +99,16 @@ module.exports.deleteResevation = wrap(async (req, res) => {
 
 module.exports.indexAdmin = wrap(async (req, res) => {
     res.json(await paginatedList({}, req.query, { withUser: true }));
+});
+
+module.exports.showReservationAdmin = wrap(async (req, res) => {
+    const { reservationId } = req.params;
+    requireValidId(reservationId);
+
+    const reservation = await Reservation.findOne({ _id: reservationId }).lean().populate('user', 'username email');
+    if (!reservation) throw createError(404, 'Reservation not found');
+
+    res.json(reservation);
 });
 
 module.exports.editReservationAdmin = wrap(async (req, res) => {
