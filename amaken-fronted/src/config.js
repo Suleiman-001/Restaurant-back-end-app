@@ -1,0 +1,1 @@
+export const RESTAURANT_TIMEZONE = import.meta.env.VITE_RESTAURANT_TIMEZONE ?? 'Europe/Rome';
