@@ -4,6 +4,8 @@ import Layout from './Layout';
 import LoginForm from './auth/LoginForm';
 import SignupForm from './auth/SignupForm';
 import ReservationsPage from './reservations/ReservationsPage';
+import NewReservationPage from './reservations/NewReservationPage';
+import EditReservationPage from './reservations/EditReservationPage';
 
 
 // Placeholders: the real pages come next
@@ -22,6 +24,8 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<Navigate to="/reservations" replace />} />
           <Route path="/reservations" element={<ReservationsPage />} />
+          <Route path='/reservations/new' element={<NewReservationPage />} />
+          <Route path="/reservations/:id/edit" element={<EditReservationPage />} />
           <Route element={<RequireRole roles={['ROLE_MODERATOR', 'ROLE_ADMIN']} />}>
             <Route path="/staff" element={<StaffPage />} />
           </Route>

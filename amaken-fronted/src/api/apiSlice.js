@@ -43,7 +43,40 @@ export const apiSlice = createApi({
                     ]
                     : [{ type: 'Reservation', id: 'LIST' }],
         }),
+        createReservation: build.mutation({
+            query: (body) => ({ url: '/api/reservation', method: 'POST', body }),
+            // A new item can shift every page of the date-sorted list to invalidate the whole list
+            invalidatesTags: [{ type: 'Reservation', id: 'LIST' }],
+        }),
+        deleteReservation: build.mutation({
+            query: (id) => ({ url: `/api/reservation/${encodeURIComponent(id)}`, method: 'DELETE' }),
+            // Deleting shifts every later item up one position → all pages change
+            invalidatesTags: [{ type: 'Reservation', id: 'LIST' }],
+        }),
+        getReservation: build.query({
+            query: (id) => ({ url: `/api/reservation/${encodeURIComponent(id)}` }),
+            providesTages: (result, error, id) => [{ type: 'Reservation', id }],
+        }),
+        updateReservation: build.mutation({
+            query: ({ id, ...body }) => ({
+                url: `/api/reservation/${encodeURIComponent(id)}`,
+                method: 'PUT',
+                body,
+            }),
+            // Contact edit: the item stays in place → refetch only pages containing it.
+            // Slot edit: it can move anywhere in the date-sorted list → refetch the whole list.
+            invalidatesTags: (result, error, { id, ...body }) =>
+                'date' in body
+                    ? [{ type: 'Reservation', id }, { type: 'Reservation', id: 'LIST' }]
+                    : [{ type: 'Reservation', id }],
+        }),
     }),
 });
 
-export const { useGetMyReservationsQuery } = apiSlice;
+export const {
+    useGetMyReservationsQuery,
+    useCreateReservationMutation,
+    useDeleteReservationMutation,
+    useGetReservationQuery,
+    useUpdateReservationMutation,
+} = apiSlice;
