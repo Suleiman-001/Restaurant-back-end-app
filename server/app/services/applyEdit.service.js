@@ -3,10 +3,20 @@ const { TIMEZONE } = require("../config/booking.config");
 const { combineDateTime } = require("../utils/datetime");
 const { assertOnSlotGrid, takeSeats, releaseSeats } = require("./availability.service");
 
+// Fields a client may change without touching slot accounting
+const CONTACT_FIELDS = ['name', 'phoneNumber', 'email', 'event'];
 
+function pickContactFields(body = {}) {
+    const data = {};
+    for (const key of CONTACT_FIELDS) {
+        // absent → leave unchanged; null → remove the field ($unset via undefined)
+        if (body[key] !== undefined) data[key] = body[key] === null ? undefined : body[key]
+    }
+    return data;
+}
 
 async function applyEdit(reservation, body) {
-    const contactData = pickContactFlields(body);
+    const contactData = pickContactFields(body);
     const changingSlot = body.date !== undefined || body.time !== undefined || body.people !== undefined;
 
     if (!changingSlot) {
@@ -33,19 +43,27 @@ async function applyEdit(reservation, body) {
     await reservation.validate();      // schema rules first: nothing booked yet if this fails
     assertOnSlotGrid(newDate);
 
-    await takeSeats(newDate, body.people); // claim the New slot before saving anything
+    // Same slot → only the difference matters; a real move → claim all new, release all old.
+    // Use reservation.people (already cast to a Number by validate()), not raw body.people.
+    const sameSlot = newDate.getTime() === oldDate.getTime();
+    const newPeople = reservation.people;
+    const claim = sameSlot ? Math.max(newPeople - oldPeople, 0) : newPeople;
+    const giveBack = sameSlot ? Math.max(oldPeople - newPeople, 0) : oldPeople;
+
+    if (claim > 0) await takeSeats(newDate, claim);   // the atomic "if seats remain" check
 
     try {
         await reservation.save();
     } catch (err) {
-        await releaseSeats(newDate, body.people); // give the new seates back; old slot untouched
+        if (claim > 0) await releaseSeats(newDate, claim);
         throw err;
     }
 
-    // Only release the old seats once the move actually succeeded. If this call fails,
-    // the old slot stays slightly over-counted rather than the reservation being lost
-    // or double-booked — log it so it can be reconciled by hand.
-    await releaseSeats(oldDate, oldPeople).catch(err => console.error('Failed to release old seats after moving a reservation:', err));
+    // Only after the save succeeded. If this fails, the slot stays slightly
+    // over-counted (safe) rather than double-booked (unsafe). Log it for reconciliation.
+    if (giveBack > 0) {
+        await releaseSeats(oldDate, giveBack).catch(err =>
+            console.error('Failed to release seats after editing a reservation:', err));
+    }
 }
-
 module.exports = { applyEdit };
