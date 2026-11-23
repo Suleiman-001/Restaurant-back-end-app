@@ -14,7 +14,7 @@ const ReservationSchema = new Schema({
         required: [true, 'date is required'],
         validate: {
             validator: v => v.getTime() > Date.now(),
-            message: 'date must in the future'
+            message: 'Date must be in the future'
         },
         index: true
     },

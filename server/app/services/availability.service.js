@@ -7,7 +7,7 @@ const SLOT_MS = SLOT_MINUTES * 60 * 1000;
 // Reject times that don't start on a slot boundary, instaed of silently rounding them
 function assertOnSlotGrid(date) {
     if (date.getTime() % SLOT_MS !== 0) {
-        throw createError(400, `Reseravtions must start on a ${SLOT_MINUTES}-miute mark`);
+        throw createError(400, `Reseravtions must start on a ${SLOT_MINUTES}-minute mark`);
     }
 }
 
