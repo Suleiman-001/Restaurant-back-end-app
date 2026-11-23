@@ -48,7 +48,7 @@ exports.signup = wrap(async (req, res) => {
         }
         const pwError = validatePassword(password);
         if (pwError) {
-            return res.status(400).send({ message: pwError });
+            return res.status(400).send({ message: 'Validation failed', error: { password } });
         }
 
         const user = new User({
@@ -96,7 +96,7 @@ exports.signin = wrap(async (req, res) => {
         if (!user || !passwordIsValid) {
             return res.status(401).send({
                 accessToken: null,
-                message: 'Invalid Password!'
+                message: 'Invalid Username or Password!'
             });
         }
 
