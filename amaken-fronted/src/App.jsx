@@ -6,10 +6,11 @@ import SignupForm from './auth/SignupForm';
 import ReservationsPage from './reservations/ReservationsPage';
 import NewReservationPage from './reservations/NewReservationPage';
 import EditReservationPage from './reservations/EditReservationPage';
+import StaffPage from './staff/StaffPage';
+import UsersPage from './admin/UsersPage';
 
 
 // Placeholders: the real pages come next
-const StaffPage = () => <h1>All reservations (staff)</h1>;
 const NotFound = () => <h1>Page not found</h1>;
 
 export default function App() {
@@ -28,6 +29,13 @@ export default function App() {
           <Route path="/reservations/:id/edit" element={<EditReservationPage />} />
           <Route element={<RequireRole roles={['ROLE_MODERATOR', 'ROLE_ADMIN']} />}>
             <Route path="/staff" element={<StaffPage />} />
+          </Route>
+          <Route element={<RequireRole roles={['ROLE_ADMIN']} />}>
+            <Route path="/admin/users" element={<UsersPage />} />
+            <Route
+              path='/staff/reservations/:id/edit'
+              element={<EditReservationPage scope='admin' backTo='/staff' backLabel='Back to all reservations' />}
+            />
           </Route>
         </Route>
       </Route>

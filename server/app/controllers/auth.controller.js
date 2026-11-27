@@ -4,6 +4,7 @@ const Role = db.role;
 const RefreshToken = require('../models/refreshToken');
 const { REFRESH_TTL_MS, signAccessToken, issueRefreshToken,
     rotateRefreshToken, revokeByToken } = require('../services/token.service');
+const { toPublicUser } = require('../utils/publicUser');
 const createError = require('http-errors');
 const wrap = require('../utils/wrap');
 const bcrypt = require('bcryptjs');
@@ -100,10 +101,8 @@ exports.signin = wrap(async (req, res) => {
         const { token } = await issueRefreshToken(user.id, { userAgent: req.get('user-agent') });
         res.cookie(REFRESH_COOKIE, token, cookieOptions);
 
-        const authorities = user.roles.map(role => 'ROLE_' + role.name.toUpperCase());
         res.status(200).json({
-            _id: user._id, username: user.username, email: user.email,
-            roles: authorities, accessToken      // note: no refresh token in the body
+            ...toPublicUser(user), accessToken      // note: no refresh token in the body
         });
     } catch (err) {
         res.status(500).send({ message: err.message });
@@ -146,10 +145,5 @@ exports.me = wrap(async (req, res) => {
     const user = await User.findById(req.userId).populate('roles', 'name');
     if (!user) throw createError(401, 'User no longer exists');
 
-    res.json({
-        _id: user._id,
-        username: user.username,
-        email: user.email,
-        roles: user.roles.map(role => 'ROLE_' + role.name.toUpperCase())
-    });
+    res.json(toPublicUser(user))
 });

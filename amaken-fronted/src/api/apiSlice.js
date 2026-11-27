@@ -23,10 +23,28 @@ async function clientBaseQuery({ url, method = 'GET', body, params }) {
     }
 }
 
+// ── Tag helpers ──
+// Paginated list: one tag per item + one for "the list as a whole"
+const listTags = (type) => (result) =>
+    result
+        ? [
+            ...result.data.map((item) => ({ type, id: item._id })),
+            { type, id: 'LIST' },
+        ]
+        : [{ type, id: 'LIST' }]
+
+// Signle item: tagged by the id the ARGUMENTS (available even if the request failed)
+const itemTag = (type) => (result, error, arg) => [{ type, id: arg.id }];
+
+// 'own' → /api/reservation/:id   (onwer-only, 404 for anyone else's)
+// 'admin' → /api/reservation/admin/:id (staff permissions, checked by the backend)
+const reservationUrl = (id, scope = 'own') =>
+    `/api/reservation/${scope === 'admin' ? 'admin/' : ''}${encodeURIComponent(id)}`;
+
 export const apiSlice = createApi({
     reducerPath: 'api',
     baseQuery: clientBaseQuery,
-    tagTypes: ['Reservation'],
+    tagTypes: ['Reservation', 'User'],
     endpoints: (build) => ({
         getMyReservations: build.query({
             query: ({ page = 1, limit = 10 } = {}) => ({
@@ -49,17 +67,25 @@ export const apiSlice = createApi({
             invalidatesTags: [{ type: 'Reservation', id: 'LIST' }],
         }),
         deleteReservation: build.mutation({
-            query: (id) => ({ url: `/api/reservation/${encodeURIComponent(id)}`, method: 'DELETE' }),
+            query: ({ id, scope }) => ({ url: reservationUrl(id, scope), method: 'DELETE' }),
             // Deleting shifts every later item up one position → all pages change
             invalidatesTags: [{ type: 'Reservation', id: 'LIST' }],
         }),
         getReservation: build.query({
-            query: (id) => ({ url: `/api/reservation/${encodeURIComponent(id)}` }),
-            providesTages: (result, error, id) => [{ type: 'Reservation', id }],
+            query: ({ id, scope }) => ({ url: reservationUrl(id, scope) }),
+            // 'own' and 'admin' are separate cache entries, but share this tag
+            providesTags: itemTag('Reservation'),
+        }),
+        getStaffReservation: build.query({
+            query: ({ page = 1, limit = 20, from, to } = {}) => ({
+                url: '/api/reservation/staff',
+                params: { page, limit, from, to },
+            }),
+            providesTags: listTags('Reservation'),
         }),
         updateReservation: build.mutation({
-            query: ({ id, ...body }) => ({
-                url: `/api/reservation/${encodeURIComponent(id)}`,
+            query: ({ id, scope, ...body }) => ({
+                url: reservationUrl(id, scope),
                 method: 'PUT',
                 body,
             }),
@@ -70,6 +96,23 @@ export const apiSlice = createApi({
                     ? [{ type: 'Reservation', id }, { type: 'Reservation', id: 'LIST' }]
                     : [{ type: 'Reservation', id }],
         }),
+
+        // --Users--
+        getUsers: build.query({
+            query: ({ page = 1, limit = 20, q } = {}) => ({
+                url: '/api/users',
+                params: { page, limit, q },
+            }),
+            providesTags: listTags('User'),
+        }),
+        setUserRoles: build.mutation({
+            query: ({ id, roles }) => ({
+                url: `/api/user/${encodeURIComponent(id)}/roles`,
+                method: 'PUT',
+                body: { roles },
+            }),
+            invalidatesTags: (result, error, { id }) => [{ type: 'User', id }],
+        })
     }),
 });
 
@@ -78,5 +121,8 @@ export const {
     useCreateReservationMutation,
     useDeleteReservationMutation,
     useGetReservationQuery,
+    useGetStaffReservationQuery,
     useUpdateReservationMutation,
+    useGetUsersQuery,
+    useSetUserRolesMutation,
 } = apiSlice;
