@@ -1,7 +1,8 @@
-import { useState } from 'react';
+//import { useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
-import { useGetMyReservationsQuery, useDeleteReservationMutation } from '../api/apiSlice';
+import { useGetMyReservationsQuery } from '../api/apiSlice';
 import { formatSlot } from '../util/format';
+import DeleteReservationButton from '../components/DeleteReservationButton';
 
 const LIMIT = 10;
 
@@ -17,9 +18,6 @@ export default function ReservationsPage() {
     const page = parsePage(searchParams.get('page'));
     const { data, error, isLoading, isFetching, refetch } =
         useGetMyReservationsQuery({ page, limit: LIMIT });
-    const [deleteReservation, { isLoading: deleting }] = useDeleteReservationMutation();
-    const [confirmingId, setConfirmingId] = useState(null);
-    const [actionError, setActionError] = useState(null);
 
     if (isLoading) return <p>Loading reservations…</p>;
     if (error) {
@@ -41,23 +39,10 @@ export default function ReservationsPage() {
 
     const goTo = (p) => setSearchParams({ page: String(p) });
 
-    async function handleDelete(id) {
-        setActionError(null);
-        try {
-            await deleteReservation(id).unwrap();
-        } catch (err) {
-            setActionError(err.message);   // e.g. 404 if it was already deleted elsewhere
-        } finally {
-            setConfirmingId(null);
-        }
-    }
-
     return (
         <section>
             <h1>My reservations</h1>
             <Link to="/reservations/new">New reservation</Link>
-
-            {actionError && <p role="alert">{actionError}</p>}
 
             {total === 0 ? (
                 <p>You have no reservations yet.</p>
@@ -71,26 +56,8 @@ export default function ReservationsPage() {
                             {' · '}{r.name}
                             {r.event && ` · ${r.event}`}{' '}
                             <Link to={`/reservations/${r._id}/edit`}>Edit</Link>{' '}
-                            {confirmingId === r._id ? (
-                                <span>
-                                    Delete this reservation?{' '}
-                                    <button onClick={() => handleDelete(r._id)} disabled={deleting}>
-                                        {deleting ? 'Deleting…' : 'Yes, delete'}
-                                    </button>{' '}
-                                    <button onClick={() => setConfirmingId(null)} disabled={deleting}>
-                                        Keep
-                                    </button>
-                                </span>
-                            ) : (
+                            <DeleteReservationButton id={r._id} description={formatSlot(r.date)} disabled={isFetching} />
 
-                                <button
-                                    onClick={() => setConfirmingId(r._id)}
-                                    disabled={deleting || isFetching}
-                                    aria-label={`Delete reservation on ${formatSlot(r.date)}`}
-                                >
-                                    Delete
-                                </button>
-                            )}
                         </li>
                     ))}
                 </ul>

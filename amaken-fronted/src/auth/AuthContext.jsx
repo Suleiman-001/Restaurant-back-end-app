@@ -25,6 +25,12 @@ export function AuthProvider({ children }) {
         })();
     }, []);
 
+    // Re-reads the session's user (e.g. after changing your own roles)
+    async function refreshUser() {
+        const me = await api('/api/auth/me');
+        setUser(me);
+    }
+
     async function login(username, password) {
         const data = await publicApi('/api/auth/signin', {
             method: 'POST',
@@ -53,7 +59,7 @@ export function AuthProvider({ children }) {
     }
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, signup, logout }}>
+        <AuthContext.Provider value={{ user, loading, login, signup, logout, refreshUser }}>
             {children}
         </AuthContext.Provider>
     );

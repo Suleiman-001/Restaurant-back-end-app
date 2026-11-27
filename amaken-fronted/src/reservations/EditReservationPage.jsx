@@ -1,14 +1,21 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useGetReservationQuery, useUpdateReservationMutation } from '../api/apiSlice';
 import { formatSlot, toRestaurantDateTime, todayInRestaurant } from '../util/format';
 import FormField from '../components/FormField';
 import { useFormValues } from '../hooks/useFormValues';
 
 // Page loads the data, handles loading, error, then renders the forms
-export default function EditReservationPage() {
+export default function EditReservationPage({
+    scope = 'own',
+    backTo = '/reservations',
+    backLabel = 'Back to my reservations',
+}) {
     const { id } = useParams();
-    const { data: reservation, error, isLoading } = useGetReservationQuery(id);
+    const location = useLocation();
+    // Return to the exact list URL we came from (filters + page), if the link passed it
+    const back = location.state?.back ?? backTo;
+    const { data: reservation, error, isLoading } = useGetReservationQuery({ id, scope });
 
     if (isLoading) return <p>Loading reservation...</p>;
     if (error) {
@@ -29,10 +36,13 @@ export default function EditReservationPage() {
             </p>
             {/* Rendered only once data exists. key = id: a different reservation gets a
                 fresh form; a refetch of the same one keeps what the user typed. */}
-            <ContactForm key={`contact-${reservation._id}`} reservation={reservation} />
-            <SlotForm key={`slot-${reservation._id}`} reservation={reservation} />
+            <ContactForm key={`contact-${reservation._id}`} reservation={reservation} scope={scope} back={back} />
+            <SlotForm key={`slot-${reservation._id}`} reservation={reservation} scope={scope} back={back} />
 
-            <p><Link to="/reservations">Back to my reservations</Link></p>
+            <p><Link to={back}>{backLabel}</Link></p>
+            {reservation.user?.username && (
+                <p>Booked by <strong>{reservation.user.username}</strong>({reservation.user.email})</p>
+            )}
         </section>
     )
 }
@@ -41,7 +51,7 @@ export default function EditReservationPage() {
 const CONTACT_FIELDS = ['name', 'phoneNumber', 'email', 'event'];
 const toContactValues = (r) => Object.fromEntries(CONTACT_FIELDS.map((k) => [k, r[k] ?? '']));
 
-function ContactForm({ reservation }) {
+function ContactForm({ reservation, scope, back }) {
     const [initial] = useState(() => toContactValues(reservation));
     const form = useFormValues(initial);
     const [update, { isLoading: saving }] = useUpdateReservationMutation();
@@ -59,8 +69,8 @@ function ContactForm({ reservation }) {
         e.preventDefault();
         form.clearErrors();
         try {
-            await update({ id: reservation._id, ...changes }).unwrap();
-            navigate('/reservations');
+            await update({ id: reservation._id, scope, ...changes }).unwrap();
+            navigate(back);
         } catch (err) {
             form.showError(err);
         }
@@ -92,7 +102,7 @@ function ContactForm({ reservation }) {
 }
 
 // ─── Date, time & guests: may return 409 if the slot is full ───
-function SlotForm({ reservation }) {
+function SlotForm({ reservation, scope, back }) {
     const [initial] = useState(() => ({
         ...toRestaurantDateTime(reservation.date),        // UTC → Rome "YYYY-MM-DD" + "HH:mm"
         people: String(reservation.people),               // inputs hold strings
@@ -109,11 +119,12 @@ function SlotForm({ reservation }) {
         try {
             await update({
                 id: reservation._id,
+                scope,
                 date: form.values.date,
                 time: form.values.time,
                 people: Number(form.values.people),
             }).unwrap();
-            navigate('/reservations');
+            navigate(back);
         } catch (err) {
             form.showError(err);     // a 409 "Not enough availability" lands here
         }

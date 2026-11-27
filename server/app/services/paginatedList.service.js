@@ -1,46 +1,41 @@
 const Reservation = require('../models/reservation');
 const createError = require('http-errors');
+const { DateTime } = require('luxon');
+const { TIMEZONE } = require('../config/booking.config');
+const { parsePagination } = require('../utils/pagination');
 
-const DEFAULT_LIMIT = 20;
-const MAX_LIMIT = 100;
-const MAX_PAGE = 1000;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function toPositiveInt(value, fallback, name) {
-    if (value === undefined) return fallback;
-    // must be plain string of digits: regects arrays, objects
-    if (typeof value !== 'string' || !/^\d+$/.test(value) || Number(value) < 1) {
-        throw createError(400, `${name} must be a positive interger`);
-    }
-    return Number(value);
-}
-
-function parseData(value, name) {
+function startOfRestaurantDay(value, name) {
     if (value === undefined) return undefined;
-    const date = new Date(value);
-    if (typeof value !== 'string' || Number.isNaN(date.getTime())) {
-        throw createError(400, `${name} must be a valid date`);
+    if (typeof value !== 'string' || !DAY_RE.test(value)) {
+        throw createError(400, `${name} must be in YYYY-MM-DD format`);
     }
-    return date;
+    const day = DateTime.fromISO(value, { zone: TIMEZONE });
+    if (!day.isValid) throw createError(400, `${name} is not a valid date`);
+    return day.startOf('day');
 }
 
 async function paginatedList(baseFilter, query, { withUser = false } = {}) {
-    const page = toPositiveInt(query.page, 1, 'page');
-    if (page > MAX_PAGE) throw createError(400, `page must be at most ${MAX_PAGE}`);
-    const limit = Math.min(toPositiveInt(query.limit, DEFAULT_LIMIT, 'limit'), MAX_LIMIT);
+    const { page, limit, skip } = parsePagination(query);
 
     // The filter is built from validated values onllu, never from req.query directly
     const filter = { ...baseFilter };
-    const from = parseData(query.from, 'from');
-    const to = parseData(query.to, 'to');
+    const from = startOfRestaurantDay(query.from, 'from');
+    const to = startOfRestaurantDay(query.to, 'to');
+    if (from && to && to < from) throw createError(400, 'to must be on or after from');
+
     if (from || to) {
         filter.date = {};
-        if (from) filter.date.$gte = from;
-        if (to) filter.date.$lt = to;
+        if (from) filter.date.$gte = from.toJSDate();
+        // `to` is INCLUSIVE: everything before the start of the following day.
+        // plus({ days: 1 }) is calendar-aware: correct on 23- and 25-hour DST days.
+        if (to) filter.date.$lt = to.plus({ days: 1 }).toJSDate();
     }
 
     let find = Reservation.find(filter)
         .sort({ date: 1, _id: 1 })
-        .skip((page - 1) * limit)
+        .skip(skip)
         .limit(limit)
         .lean();
     if (withUser) find = find.populate('user', 'username email');
