@@ -8,6 +8,24 @@ let accessToken = null;
 // together). Everyone awaiting a refresh shares this one in-flight promise.
 let refreshing = null;
 
+// Set by AuthProvider. client.js only knows "someone wants to be told";
+// it doesn't know (or import) React.
+let onSessionExpired = null;
+export function setSessionExpiredHandler(fn) {
+    onSessionExpired = fn;
+}
+
+// Refresh, and if the SERVER says the refresh token is no good (401), the session is
+// definitively over → notify. Anything else (offline, 429, 500) is not a reason to log out.
+async function refreshOrExpire() {
+    try {
+        await refreshAccessToken();
+    } catch (err) {
+        if (err instanceof ApiError && err.status === 401) onSessionExpired?.();
+        throw err;
+    }
+}
+
 export function setAccessToken(token) {
     accessToken = token;
 }
@@ -84,7 +102,7 @@ export async function publicApi(path, options = {}) {
 // The function every AUTHENTICATED call uses, e.g. api('/api/reservation').
 export async function api(path, options = {}) {
     if (expiresSoon(accessToken)) {
-        await refreshAccessToken(); // throws ApiError -> caller's catch shows the login page
+        await refreshOrExpire(); // throws ApiError -> caller's catch shows the login page
     }
 
     const request = () =>
@@ -103,8 +121,9 @@ export async function api(path, options = {}) {
     // Covers cases expiresSoon's local clock check can miss: tokenVersion bumped
     // server-side (logoutAll, Problem 14), clock drift, a revoked session.
     if (res.status === 401) {
-        await refreshAccessToken();
+        await refreshOrExpire();
         res = await request(); // retry exactly once, never loop
+        if (res.status === 401) onSessionExpired?.(); // fresh token still rejected
     }
 
     if (!res.ok) throw await parseErrorBody(res);

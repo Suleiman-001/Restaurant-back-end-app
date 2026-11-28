@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { useDispatch } from 'react-redux';
-import { api, publicApi, setAccessToken, refreshAccessToken, ApiError } from '../api/client';
+import { api, publicApi, setAccessToken, refreshAccessToken, setSessionExpiredHandler, ApiError } from '../api/client';
 import { apiSlice } from '../api/apiSlice';
 
 const AuthContext = createContext(null);
@@ -8,7 +8,19 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [notice, setNotice] = useState(null);
     const dispatch = useDispatch();
+
+    // Register what "the session is over" means for the app. Cleanup unregisters it.
+    useEffect(() => {
+        setSessionExpiredHandler(() => {
+            setAccessToken(null);
+            dispatch(apiSlice.util.resetApiState());
+            setUser(null);                          // RequireAuth → /login, keeping `from`
+            setNotice('Your session has expired. Please sign in again.');
+        });
+        return () => setSessionExpiredHandler(null);
+    }, [dispatch]);
 
     useEffect(() => {
         (async () => {
@@ -39,6 +51,7 @@ export function AuthProvider({ children }) {
         setAccessToken(data.accessToken);
         dispatch(apiSlice.util.resetApiState());   // start the new session with an empty cache
         setUser({ _id: data._id, username: data.username, email: data.email, roles: data.roles });
+        setNotice(null);
     }
 
     async function signup(username, email, password) {
@@ -50,16 +63,21 @@ export function AuthProvider({ children }) {
 
     async function logout() {
         try {
-            await api('/api/auth/logout', { method: 'POST' });
+            // Needs only the refresh cookie, no access token → publicApi:
+            // no pointless refresh first, and no "session expired" notice.
+            await publicApi('/api/auth/logout', { method: 'POST' });
+        } catch {
+            // Even if the server call fails, the local session still ends
         } finally {
             setAccessToken(null);
-            dispatch(apiSlice.util.resetApiState()); // nothing from this user survives in memory
+            dispatch(apiSlice.util.resetApiState());
             setUser(null);
+            setNotice(null);
         }
     }
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, signup, logout, refreshUser }}>
+        <AuthContext.Provider value={{ user, loading, notice, login, signup, logout, refreshUser }}>
             {children}
         </AuthContext.Provider>
     );
