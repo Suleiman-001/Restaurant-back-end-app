@@ -45,6 +45,8 @@ export const apiSlice = createApi({
     reducerPath: 'api',
     baseQuery: clientBaseQuery,
     tagTypes: ['Reservation', 'User'],
+    refetchOnFocus: true,   // back to the tab → refresh what's on screen
+    refetchOnReconnect: true,  // network back → same
     endpoints: (build) => ({
         getMyReservations: build.query({
             query: ({ page = 1, limit = 10 } = {}) => ({

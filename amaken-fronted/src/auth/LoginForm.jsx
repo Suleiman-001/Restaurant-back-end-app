@@ -4,7 +4,7 @@ import { ApiError } from "../api/client";
 import { Link } from "react-router";
 
 export default function LoginForm() {
-    const { login } = useAuth();
+    const { login, notice } = useAuth();
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState(null);
@@ -33,6 +33,7 @@ export default function LoginForm() {
         <>
             <form onSubmit={handleSubmit} noValidate={false}>
                 <h1>Sign in</h1>
+                {notice && <p role="status">{notice}</p>}
 
                 <label htmlFor="username">Username</label>
                 <input
