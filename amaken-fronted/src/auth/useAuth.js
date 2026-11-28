@@ -15,11 +15,11 @@ export function useAuth() {
         user,
         notice,
         loading: status === 'loading',
-        // .unwrap(): resolve with thepayload, or THROW the rejectWithValue object,
+        // .unwrap(): resolve with the payload, or THROW the rejectWithValue object,
         // so 'await login(...)' + try/catch works exactly as before
-        login: (username, password) => dispatch(login({ username, password })).unwarp(),
+        login: (username, password) => dispatch(login({ username, password })).unwrap(),
         signup: (username, email, password) => dispatch(signup({ username, email, password })).unwrap(),
         logout: () => dispatch(logout()),
-        refreshUser: () => dispatch(refreshUser()).unwarp(),
+        refreshUser: () => dispatch(refreshUser()).unwrap(),
     };
 }
