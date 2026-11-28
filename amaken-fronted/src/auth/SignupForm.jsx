@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { useAuth } from './AuthContext';
-import { ApiError } from '../api/client';
+import { useAuth } from './useAuth';
 import { Link } from 'react-router';
 
 const EMPTY = { username: '', email: '', password: '', confirm: '' };
@@ -36,13 +35,8 @@ export default function SignupForm() {
         try {
             await signup(username, values.email.trim(), values.password);
         } catch (err) {
-            if (err instanceof ApiError) {
-                if (err.details) setFieldErrors(err.details);   // { field: message }
-                else setFormError(err.message);                 // 409, 429, message-only 400
-            } else {
-                console.error('Signup failed:', err);
-                setFormError("Can't reach the server. Please try again.");
-            }
+            if (err.details) setFieldErrors(err.details);   // { field: message }
+            else setFormError(err.message);                 // 409, 429, network
             setSubmitting(false);
             return;
         }

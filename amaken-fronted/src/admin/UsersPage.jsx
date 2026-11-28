@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
 import { useGetUsersQuery, useSetUserRolesMutation } from '../api/apiSlice';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { parsePage } from '../util/params';
 import Pagination from '../components/Pagination';

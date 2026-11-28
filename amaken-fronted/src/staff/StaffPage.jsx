@@ -3,7 +3,7 @@ import { Link, useLocation, Navigate, useSearchParams } from 'react-router';
 import { useGetStaffReservationQuery } from '../api/apiSlice';
 import { formatSlot, todayInRestaurant } from '../util/format';
 import { parseDay, parsePage } from '../util/params';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import FormField from '../components/FormField';
 import Pagination from '../components/Pagination';
 import DeleteReservationButton from '../components/DeleteReservationButton';
