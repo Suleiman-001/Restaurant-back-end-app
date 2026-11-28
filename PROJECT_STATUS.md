@@ -153,7 +153,7 @@ Done since this list was first written: login/signup forms, routing (react-route
 
 1. **Polish** — handle the session expiring mid-use (refresh fails → log out cleanly and redirect to `/login`, instead of every page showing "Session expired" while `AuthContext` still has a user), `refetchOnFocus`, consistent loading/error states.
 2. **Auth in Redux** — rewrite `AuthContext` as a Redux slice and compare it with the Context version.
-3. **TypeScript** — migrate the frontend to TypeScript. Motivated by several silent bugs in this build that TS would have rejected at compile time: an endpoint defined inside another endpoint's options, a misspelled option (`providesTages`), a wrong URL string, a tag type declared as `'user'` but used as `'User'`, and a missing required prop (`canManage`).
+3. **TypeScript** — migrate the frontend to TypeScript. Motivated by several silent bugs in this build that TS would have rejected at compile time: an endpoint defined inside another endpoint's options, misspelled options (`providesTages`, `referchOnFocus`), a tag type declared as `'user'` but used as `'User'`, and a missing required prop (`canManage`). (A wrong URL string, `/api/user/` instead of `/api/users/`, is NOT something TS catches — strings are just strings; that needs a test.) Uses TypeScript 6.0, not 7: typescript-eslint doesn't support 7 yet.
 4. **Optional: frontend tests** — Vitest + React Testing Library.
 
 ## 11. Roadmap after the frontend is complete

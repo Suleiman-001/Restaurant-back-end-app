@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { useAuth } from "./AuthContext";
-import { ApiError } from "../api/client";
+import { useAuth } from "./useAuth";
 import { Link } from "react-router";
 
 export default function LoginForm() {
@@ -17,13 +16,8 @@ export default function LoginForm() {
         try {
             await login(username.trim(), password);
         } catch (err) {
-            if (err instanceof ApiError) {
-                setError(err.message);
-            }
-            else {
-                console.log('Login failed', err);
-                setError("Can't reach the server. Please try again.");
-            }
+            // A plain { status, message } object: the same shape as every RTK Query error
+            setError(err.message);
             setPassword('');
             setSubmitting(false);
         }

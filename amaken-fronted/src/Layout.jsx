@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router';
-import { useAuth } from './auth/AuthContext';
+import { useAuth } from './auth/useAuth';
 
 const STAFF_ROLES = ['ROLE_MODERATOR', 'ROLE_ADMIN'];
 
