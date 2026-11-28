@@ -1,0 +1,33 @@
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "lib": [
+            "ES2022",
+            "DOM",
+            "DOM.Iterable"
+        ],
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "jsx": "react-jsx",
+        "types": [
+            "vite/client"
+        ],
+        "strict": true,
+        "noUncheckedIndexedAccess": true,
+        "noUnusedLocals": true,
+        "noUnusedParameters": true,
+        "noFallthroughCasesInSwitch": true,
+        "allowJs": true,
+        "checkJs": false,
+        "noEmit": true,
+        "isolatedModules": true,
+        "verbatimModuleSyntax": true,
+        "skipLibCheck": true
+    },
+    "include": [
+        "src"
+    ]
+}
+//types: ["vite/client"]: TS 6 no longer automatically loads every @types package in node_modules. This makes import.meta.env and Vite's asset imports typed.
+//allowJs / checkJs: false: the .js/.jsx files you haven't converted yet are included, but not checked. That's what makes converting file by file possible.
+//isolatedModules + verbatimModuleSyntax: Vite compiles each file on its own, without looking at the others. That only works if every type-only import is marked as one: import type { Reservation } from …. TS will tell you whenever you forget.

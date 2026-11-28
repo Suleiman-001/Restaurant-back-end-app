@@ -11,3 +11,7 @@ export const store = configureStore({
     middleware: (getDefault) => getDefault().concat(apiSlice.middleware),
 });
 setupListeners(store.dispatch);
+
+// Derived from the store itself: add a reducer and these update automatically
+export type RootState = ReturnType<typeof store.getState>;
+export type AppDispatch = typeof store.dispatch;

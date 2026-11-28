@@ -9,8 +9,6 @@ import EditReservationPage from './reservations/EditReservationPage';
 import StaffPage from './staff/StaffPage';
 import UsersPage from './admin/UsersPage';
 
-
-// Placeholders: the real pages come next
 const NotFound = () => <h1>Page not found</h1>;
 
 export default function App() {

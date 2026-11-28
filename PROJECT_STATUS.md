@@ -10,7 +10,7 @@
 
 **Backend:** Node.js, Express, MongoDB (Mongoose), JWT + refresh-token auth, `bcryptjs`, `http-errors`, `helmet`, `cors`, `express-rate-limit`, `luxon` (date/time handling).
 
-**Frontend:** React (Vite), plain CSS, `react-router` (not yet added), no UI framework by choice (learning fundamentals).
+**Frontend:** React (Vite) + **TypeScript 6.0** (strict), Redux Toolkit + RTK Query, `react-router` v8 (declarative mode), plain CSS, no UI framework by choice (learning fundamentals). ESLint with `typescript-eslint`.
 
 **Planned later:** Docker, nginx (reverse proxy), Kubernetes, then a split into microservices (likely auth vs. reservations as the first cut).
 
@@ -48,16 +48,32 @@ config/
 app.js
 ```
 
-## 3. Repository structure (frontend, `amaken-frontend/`)
+## 3. Repository structure (frontend, `amaken-fronted/`)
+
+All source is TypeScript (`.ts`/`.tsx`); `npm run typecheck` runs `tsc --noEmit`, and `npm run build` typechecks before `vite build`.
 
 ```
 src/
   api/
-    client.js        // publicApi() for signin/signup, api() for authenticated calls (token + auto-refresh)
+    client.ts        // publicApi<T>() for signin/signup, api<T>() for authenticated calls (token + auto-refresh), ApiError, session-expired handler
+    apiSlice.ts      // RTK Query createApi with a custom base query wrapping client.ts; reservations/staff/users endpoints + tags
+  app/
+    store.ts         // configureStore; exports RootState, AppDispatch
+    hooks.ts         // useAppDispatch / useAppSelector (typed via .withTypes)
   auth/
-    AuthContext.jsx  // AuthProvider + useAuth(): user, loading, login, signup, logout
-  App.jsx            // currently a placeholder/test harness, real UI not built yet
-  main.jsx           // wraps <App/> in <AuthProvider>
+    authSlice.ts     // restoreSession, login, signup, logout, refreshUser thunks; expireSession; selectors
+    useAuth.ts       // convenience hook over the auth slice
+    LoginForm.tsx, SignupForm.tsx
+  routes/guards.tsx  // RequireAuth / RequireRole / GuestOnly
+  reservations/      // ReservationsPage, NewReservationPage, EditReservationPage
+  staff/StaffPage.tsx
+  admin/UsersPage.tsx
+  components/        // DeleteReservationButton, FormField, Pagination
+  hooks/             // useDebouncedValue, useFormValues
+  types/api.ts       // shared API types: PublicUser, RoleName, Reservation, StaffReservation, NewReservation, Scope, paginated responses, ApiErrorPayload
+  util/              // errors.ts (isApiErrorPayload type guard, errorMessage), format.ts, params.ts
+  config.ts, vite-env.d.ts, App.tsx, Layout.tsx, main.tsx
+tsconfig.json        // strict, noUncheckedIndexedAccess, verbatimModuleSyntax, types: ["vite/client"]
 .env                 // VITE_API_URL=http://localhost:8080 (or whatever port the backend runs on)
 ```
 
@@ -134,6 +150,8 @@ All of these were found and fixed through a line-by-line security/design review 
 
 ## 9. Frontend: completed so far
 
+> Historical notes from the early build. File names below are the originals (`client.js`, `AuthContext.jsx`); they are now `client.ts` and `auth/authSlice.ts` — see §3 and §10 for the current state.
+
 - Vite + React project scaffolded, Vite template content cleared out.
 - `VITE_API_URL` env var set up, `.env` gitignored.
 - `src/api/client.js`: two entry points —
@@ -151,10 +169,10 @@ All of these were found and fixed through a line-by-line security/design review 
 
 Done since this list was first written: login/signup forms, routing (react-router v8, declarative mode, `RequireAuth`/`RequireRole`/`GuestOnly` guards), Redux Toolkit + RTK Query (`apiSlice` wrapping `client.js` via a custom base query), reservations UI (paginated list, create, edit as two forms: contact-only vs. slot move, delete), staff list with restaurant-time date filters, admin users page with role management, admin edit/delete via `scope: 'own' | 'admin'`.
 
-1. **Polish** — handle the session expiring mid-use (refresh fails → log out cleanly and redirect to `/login`, instead of every page showing "Session expired" while `AuthContext` still has a user), `refetchOnFocus`, consistent loading/error states.
-2. **Auth in Redux** — rewrite `AuthContext` as a Redux slice and compare it with the Context version.
-3. **TypeScript** — migrate the frontend to TypeScript. Motivated by several silent bugs in this build that TS would have rejected at compile time: an endpoint defined inside another endpoint's options, misspelled options (`providesTages`, `referchOnFocus`), a tag type declared as `'user'` but used as `'User'`, and a missing required prop (`canManage`). (A wrong URL string, `/api/user/` instead of `/api/users/`, is NOT something TS catches — strings are just strings; that needs a test.) Uses TypeScript 6.0, not 7: typescript-eslint doesn't support 7 yet.
-4. **Optional: frontend tests** — Vitest + React Testing Library.
+1. ~~**Polish**~~ — **done.** Session expiring mid-use now logs out cleanly and redirects to `/login` (via `setSessionExpiredHandler` → `expireSession`), `refetchOnFocus`/`refetchOnReconnect` enabled.
+2. ~~**Auth in Redux**~~ — **done.** `AuthContext` replaced by `auth/authSlice.ts` (async thunks + selectors); a follow-up commit fixed typos that broke login, session restore and `unwrap`.
+3. ~~**TypeScript**~~ — **done.** Whole frontend migrated to `.ts`/`.tsx` under `strict` + `noUncheckedIndexedAccess`; shared API shapes in `types/api.ts`, typed Redux hooks in `app/hooks.ts`, `unknown` errors narrowed through the `isApiErrorPayload` type guard in `util/errors.ts`. `tsc --noEmit` and ESLint pass clean. Original motivation: migrate the frontend to TypeScript. Motivated by several silent bugs in this build that TS would have rejected at compile time: an endpoint defined inside another endpoint's options, misspelled options (`providesTages`, `referchOnFocus`), a tag type declared as `'user'` but used as `'User'`, and a missing required prop (`canManage`). (A wrong URL string, `/api/user/` instead of `/api/users/`, is NOT something TS catches — strings are just strings; that needs a test.) Uses TypeScript 6.0, not 7: typescript-eslint doesn't support 7 yet.
+4. **Next — optional: frontend tests** — Vitest + React Testing Library.
 
 ## 11. Roadmap after the frontend is complete
 
