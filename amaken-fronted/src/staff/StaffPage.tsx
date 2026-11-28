@@ -1,18 +1,22 @@
-import { useState } from 'react';
-import { Link, useLocation, Navigate, useSearchParams } from 'react-router';
+import { useState, type ChangeEvent } from 'react';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { useGetStaffReservationQuery } from '../api/apiSlice';
+import { useCurrentUser } from '../auth/useAuth';
 import { formatSlot, todayInRestaurant } from '../util/format';
 import { parseDay, parsePage } from '../util/params';
-import { useAuth } from '../auth/useAuth';
+import { errorMessage } from '../util/errors';
 import FormField from '../components/FormField';
 import Pagination from '../components/Pagination';
 import DeleteReservationButton from '../components/DeleteReservationButton';
+import type { StaffReservation } from '../types/api';
 
 const LIMIT = 20;
 
+type DateFilter = { from: string; to: string };
+
 export default function StaffPage() {
     // ── hooks first ──
-    const { user } = useAuth();
+    const user = useCurrentUser();
     const isAdmin = user.roles.includes('ROLE_ADMIN');
     const [searchParams, setSearchParams] = useSearchParams();
     const page = parsePage(searchParams.get('page'));
@@ -24,17 +28,16 @@ export default function StaffPage() {
         useGetStaffReservationQuery({ page, limit: LIMIT, from, to });
 
     // Filters changed → start again at page 1 (by not setting `page`)
-    const applyFilters = (next) => setSearchParams({ from: next.from, to: next.to });
+    const applyFilters = (next: DateFilter) => setSearchParams({ from: next.from, to: next.to });
 
     // Page changed → keep the current filters
-    const goTo = (p) =>
+    const goTo = (p: number) =>
         setSearchParams((prev) => {
             const next = new URLSearchParams(prev);
             next.set('page', String(p));
             return next;
         });
 
-    // Past the last page: go to the last real page, keeping the filters
     if (data && !isFetching && data.data.length === 0 && page > 1) {
         const next = new URLSearchParams(searchParams);
         next.set('page', String(Math.max(data.totalPages, 1)));
@@ -50,9 +53,9 @@ export default function StaffPage() {
 
             {isLoading ? (
                 <p>Loading reservations…</p>
-            ) : error ? (
+            ) : error || !data ? (
                 <div role="alert">
-                    <p>{error.message}</p>
+                    <p>{errorMessage(error)}</p>
                     <button onClick={refetch}>Try again</button>
                 </div>
             ) : (
@@ -65,10 +68,18 @@ export default function StaffPage() {
     );
 }
 
-function FilterForm({ from, to, onApply }) {
-    const [values, setValues] = useState({ from, to });   // what's typed, before Apply
+interface FilterFormProps extends DateFilter {
+    onApply: (filter: DateFilter) => void;
+}
 
-    const handleChange = (e) => setValues((v) => ({ ...v, [e.target.name]: e.target.value }));
+function FilterForm({ from, to, onApply }: FilterFormProps) {
+    const [values, setValues] = useState<DateFilter>({ from, to });   // what's typed, before Apply
+
+    const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+        const name = e.target.name as keyof DateFilter;   // the inputs are named "from" / "to"
+        const { value } = e.target;
+        setValues((v) => ({ ...v, [name]: value }));
+    };
 
     return (
         <form onSubmit={(e) => { e.preventDefault(); onApply(values); }}>
@@ -76,20 +87,24 @@ function FilterForm({ from, to, onApply }) {
             <FormField name="to" label="To (inclusive)" type="date" value={values.to}
                 onChange={handleChange} min={values.from || undefined} />
             <button type="submit">Apply</button>{' '}
-            <button type="button" onClick={() => onApply({ from: todayInRestaurant(), to: '' })}>
-                Upcoming
-            </button>{' '}
-            <button type="button" onClick={() => onApply({ from: '', to: '' })}>
-                All dates
-            </button>
+            <button type="button" onClick={() => onApply({ from: todayInRestaurant(), to: '' })}>Upcoming</button>{' '}
+            <button type="button" onClick={() => onApply({ from: '', to: '' })}>All dates</button>
         </form>
     );
 }
 
-function ResultsTable({ items, total, busy, canManage }) {
+interface ResultsTableProps {
+    items: StaffReservation[];
+    total: number;
+    busy: boolean;
+    canManage: boolean;        // REQUIRED: forgetting it is now a compile error, not a silent bug
+}
+
+function ResultsTable({ items, total, busy, canManage }: ResultsTableProps) {
     const location = useLocation();
     // Where the edit page should return to: this exact URL, filters and page included
     const back = location.pathname + location.search;
+
     if (total === 0) return <p>No reservations match these dates.</p>;
 
     return (
@@ -116,14 +131,12 @@ function ResultsTable({ items, total, busy, canManage }) {
                         {/* populate() gives null if the user document no longer exists */}
                         <td>{r.user ? `${r.user.username} (${r.user.email})` : '(deleted user)'}</td>
                         <td>{r.event || '—'}</td>
-
                         {canManage && (
                             <td>
                                 <Link to={`/staff/reservations/${r._id}/edit`} state={{ back }}>Edit</Link>{' '}
                                 <DeleteReservationButton id={r._id} scope="admin" description={formatSlot(r.date)} disabled={busy} />
                             </td>
                         )}
-
                     </tr>
                 ))}
             </tbody>

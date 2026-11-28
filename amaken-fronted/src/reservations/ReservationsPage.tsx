@@ -1,29 +1,25 @@
-//import { useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { useGetMyReservationsQuery } from '../api/apiSlice';
 import { formatSlot } from '../util/format';
+import { parsePage } from '../util/params';
+import { errorMessage } from '../util/errors';
+import Pagination from '../components/Pagination';
 import DeleteReservationButton from '../components/DeleteReservationButton';
 
 const LIMIT = 10;
-
-// The URL is user input: anything that isn't a positive integer means page 1
-function parsePage(value) {
-    const n = Number(value);
-    return Number.isInteger(n) && n >= 1 ? n : 1;
-}
 
 export default function ReservationsPage() {
     // ── All hooks first, before any early return ──
     const [searchParams, setSearchParams] = useSearchParams();
     const page = parsePage(searchParams.get('page'));
-    const { data, error, isLoading, isFetching, refetch } =
-        useGetMyReservationsQuery({ page, limit: LIMIT });
+    const { data, error, isLoading, isFetching, refetch } = useGetMyReservationsQuery({ page, limit: LIMIT });
 
     if (isLoading) return <p>Loading reservations…</p>;
-    if (error) {
+    // `data` is typed T | undefined even after loading: check it rather than assume
+    if (error || !data) {
         return (
             <div role="alert">
-                <p>{error.message}</p>
+                <p>{errorMessage(error)}</p>
                 <button onClick={refetch}>Try again</button>
             </div>
         );
@@ -31,13 +27,12 @@ export default function ReservationsPage() {
 
     const { data: items, total, totalPages } = data;
 
-    // Empty page beyond the end (last item deleted, or ?page=99): go to the last real page.
-    // Wait until !isFetching so we judge the CURRENT page's data, not the previous one.
+    // Empty page beyond the end (last item deleted, or ?page=99): go to the last real page
     if (!isFetching && items.length === 0 && page > 1) {
         return <Navigate to={`?page=${Math.max(totalPages, 1)}`} replace />;
     }
 
-    const goTo = (p) => setSearchParams({ page: String(p) });
+    const goTo = (p: number) => setSearchParams({ page: String(p) });
 
     return (
         <section>
@@ -47,7 +42,6 @@ export default function ReservationsPage() {
             {total === 0 ? (
                 <p>You have no reservations yet.</p>
             ) : (
-                // While refetching, keep the current list visible but dimmed
                 <ul aria-busy={isFetching} style={{ opacity: isFetching ? 0.5 : 1 }}>
                     {items.map((r) => (
                         <li key={r._id}>
@@ -57,23 +51,12 @@ export default function ReservationsPage() {
                             {r.event && ` · ${r.event}`}{' '}
                             <Link to={`/reservations/${r._id}/edit`}>Edit</Link>{' '}
                             <DeleteReservationButton id={r._id} description={formatSlot(r.date)} disabled={isFetching} />
-
                         </li>
                     ))}
                 </ul>
             )}
 
-            {totalPages > 1 && (
-                <nav aria-label="Pagination">
-                    <button onClick={() => goTo(page - 1)} disabled={page <= 1 || isFetching}>
-                        Previous
-                    </button>
-                    <span> Page {page} of {totalPages} </span>
-                    <button onClick={() => goTo(page + 1)} disabled={page >= totalPages || isFetching}>
-                        Next
-                    </button>
-                </nav>
-            )}
+            <Pagination page={page} totalPages={totalPages} onChange={goTo} disabled={isFetching} />
         </section>
     );
 }

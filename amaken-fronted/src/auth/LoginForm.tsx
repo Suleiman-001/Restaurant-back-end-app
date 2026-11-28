@@ -1,23 +1,24 @@
-import { useState } from "react";
-import { useAuth } from "./useAuth";
-import { Link } from "react-router";
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import { useAuth } from './useAuth';
+import { errorMessage } from '../util/errors';
 
 export default function LoginForm() {
     const { login, notice } = useAuth();
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
-    const [error, setError] = useState(null);
+    const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
 
-    async function handleSubmit(e) {
+    async function handleSubmit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
         setError(null);
         setSubmitting(true);
         try {
             await login(username.trim(), password);
+            // Success: the auth slice sets user, GuestOnly redirects, this form unmounts
         } catch (err) {
-            // A plain { status, message } object: the same shape as every RTK Query error
-            setError(err.message);
+            setError(errorMessage(err));
             setPassword('');
             setSubmitting(false);
         }
@@ -25,7 +26,7 @@ export default function LoginForm() {
 
     return (
         <>
-            <form onSubmit={handleSubmit} noValidate={false}>
+            <form onSubmit={handleSubmit}>
                 <h1>Sign in</h1>
                 {notice && <p role="status">{notice}</p>}
 
@@ -53,9 +54,8 @@ export default function LoginForm() {
                 {error && <p role="alert">{error}</p>}
 
                 <button type="submit" disabled={submitting}>
-                    {submitting ? 'Signin in...' : 'Sign in'}
+                    {submitting ? 'Signing in…' : 'Sign in'}
                 </button>
-
             </form>
             <p>No account? <Link to="/signup">Create one</Link></p>
         </>
