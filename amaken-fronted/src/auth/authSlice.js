@@ -3,11 +3,11 @@ import { api, publicApi, setAccessToken, refreshAccessToken, ApiError } from '..
 import { apiSlice } from "../api/apiSlice";
 
 // Plain, serializable error: the SAME shape as RTK Query error (clientBaseQuery).
-// Never rehect with ApiError instance itself: Redux would serialize it and lose the class.
+// Never reject with ApiError instance itself: Redux would serialize it and lose the class.
 function toErrorPayload(err) {
     if (err instanceof ApiError) return { status: err.status, message: err.message, details: err.details };
     console.error(err);
-    return { status: 'FETCH_ERROR', message: "Can't reach theserver. Please try again." };
+    return { status: 'FETCH_ERROR', message: "Can't reach the server. Please try again." };
 }
 
 const toUser = ({ _id, username, email, roles }) => ({ _id, username, email, roles });
@@ -27,14 +27,14 @@ export const restoreSession = createAsyncThunk('auth/restoreSession', async () =
 
 export const login = createAsyncThunk(
     'auth/login',
-    async ({ username, password }, { dispatchEvent, rejectWithValue }) => {
+    async ({ username, password }, { dispatch, rejectWithValue }) => {
         try {
             const data = await publicApi('/api/auth/signin', {
                 method: 'POST',
                 body: JSON.stringify({ username, password }),
             });
             setAccessToken(data.accessToken);
-            dispatchEvent(apiSlice.util.resetApiState());
+            dispatch(apiSlice.util.resetApiState());
             return toUser(data);
         } catch (err) {
             return rejectWithValue(toErrorPayload(err));
@@ -85,7 +85,7 @@ export const expireSession = () => (dispatch) => {
 
 // ── The slice: pure state transitions only ──
 
-// Status: 'loading' (setoring on startup) | 'authnticacted' | 'anonymous'
+// Status: 'loading' (restoring on startup) | 'authenticated' | 'anonymous'
 const initialState = { status: 'loading', user: null, notice: null };
 
 const authSlice = createSlice({
@@ -96,14 +96,14 @@ const authSlice = createSlice({
             if (state.status !== 'authenticated') return; // only an ACTIVE session can expire
             state.status = 'anonymous';
             state.user = null;
-            state.notice = 'Your session has expired. Please signin again.';
+            state.notice = 'Your session has expired. Please sign in again.';
         },
     },
     extraReducers: (builder) => {
         builder
             .addCase(restoreSession.fulfilled, (state, action) => {
                 state.user = action.payload;
-                state.status = action.pßayload ? 'authenticated' : 'anonymous';
+                state.status = action.payload ? 'authenticated' : 'anonymous';
             })
             .addCase(login.fulfilled, (state, action) => {
                 state.user = action.payload;
