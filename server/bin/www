@@ -7,6 +7,7 @@
 var app = require('../server');
 var debug = require('debug')('something:server');
 var http = require('http');
+var mongoose = require('mongoose');
 
 /**
  * Get port from environment and store in Express.
@@ -77,6 +78,35 @@ function onError(error) {
   }
 }
 
+var SHUTDOWN_TIMEOUT_MS = 10000;    // must be shorter than the container's stop grace period
+var shuttingDown = false;
+
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(signal + ' received, shutting down gracefully');
+
+  var forceExit = setTimeout(function () {
+    console.error('Shutdown timed out, forcing exit');
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS);
+  forceExit.unref();
+
+  server.close(async function (err) {
+    if (err) console.error('Error closing HTTP server:', err);
+    try {
+      await mongoose.connection.close();
+      console.log('Shutdown complete');
+      process.exit(err ? 1 : 0);
+    } catch (e) {
+      console.error('Error closing database connection:', e);
+      process.exit(1);
+    }
+  })
+}
+
+process.on('SIGTERM', function () { shutdown('SIGTERM'); });   // Docker / Kubernetes
+process.on('SIGINT', function () { shutdown('SIGINT'); });     // Ctrl+C during npm start
 /**
  * Event listener for HTTP server "listening" event.
  */

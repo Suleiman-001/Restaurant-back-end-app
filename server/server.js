@@ -47,8 +47,8 @@ const signupLimiter = rateLimit({
   message: { message: 'Too many accunts created from this address, please try later.' }
 });
 
-const dbUrl = 'mongodb://127.0.0.1:27017/amaken';
-//const dbUrl = config.dbUrl;
+const dbUrl = config.dbUrl;
+//const dbUrl = 'mongodb://mongo:27017/amaken'
 mongoose.connect(dbUrl)
   .then(() => console.log('Database connected'))
   .catch(err => {
@@ -61,12 +61,16 @@ mongoose.connection.on('error', err => console.error('Database error:', err.mess
 const app = express();
 const isPod = process.env.NODE_ENV === 'production';
 
+app.set('trust proxy', config.trustProxy);
+
 app.use(helmet());
 
 app.use(cors(corsOptions));
 
 //request logging (before limiters, so blocked requests are logged too)
-app.use(logger(isPod ? 'combined' : 'dev'));
+app.use(logger(isPod ? 'combined' : 'dev', {
+  skip: (req) => req.path.startsWith('/health'),
+}));
 
 // Rate limiters
 app.use('/api/auth/signin', signinLimiter);
@@ -78,7 +82,14 @@ app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
 
 // routes
-app.get('/health', (req, res) => res.json({ status: 'ok' }));
+app.get('/health/live', (req, res) => res.json({ status: 'ok' }));
+
+app.get('/health/ready', (req, res) => {
+  const ready = mongoose.connection.readyState === 1;   // 1 = connected
+  res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'not ready' });
+});
+
+
 require('./app/routes/auth.routes')(app);
 app.use('/api', reservationRouter);
 app.use('/api', usersRouter);
