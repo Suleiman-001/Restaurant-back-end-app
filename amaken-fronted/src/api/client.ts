@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL;        // typed by vite-env.d.ts
+const API_URL = import.meta.env.VITE_API_URL ?? '';        // typed by vite-env.d.ts
 
 // Lives only in memory: a page reload clears it on purpose (see refreshAccessToken,
 // which recovers it from the refresh cookie on startup).
