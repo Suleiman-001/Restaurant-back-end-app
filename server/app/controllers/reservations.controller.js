@@ -47,14 +47,11 @@ module.exports.newReservation = wrap(async (req, res) => {
     await reservation.validate();
     assertOnSlotGrid(reservation.date);
 
-    await takeSeats(reservation.date, reservation.people);
-    try {
-        await reservation.save();
-    } catch (err) {
-        await releaseSeats(reservation.date, reservation.people);
-        throw err;
-    }
-    res.status(201).json(reservation);
+    await mongoose.connection.transaction(async (session) => {
+        await takeSeats(reservation.date, reservation.people, session);
+        await reservation.save({ session });
+    });
+    res.status(201).json(reservation);        // outside the callback: runs once, after commit
 });
 
 module.exports.editReservation = wrap(async (req, res) => {
@@ -86,15 +83,16 @@ module.exports.deleteResevation = wrap(async (req, res) => {
     const { reservationId } = req.params;
     requireValidId(reservationId);
 
-    const deleted = await Reservation.findOneAndDelete({
-        _id: reservationId,
-        user: req.userId
+    let deleted;
+    await mongoose.connection.transaction(async (session) => {
+        deleted = await Reservation.findOneAndDelete(
+            { _id: reservationId, user: req.userId },
+            { session }
+        );
+        if (!deleted) throw createError(404, 'Reservation not found');   // aborts; not retried
+        await releaseSeats(deleted.date, deleted.people, session);
     });
-    if (!deleted) throw createError(404, 'Reservation not found');
-
-    await releaseSeats(deleted.date, deleted.people);
-
-    res.json({ message: 'Reservation deleted succsefuly' });
+    res.json({ message: 'Reservation deleted successfully' });
 });
 
 module.exports.indexAdmin = wrap(async (req, res) => {
@@ -125,12 +123,15 @@ module.exports.deleteResevationAdmin = wrap(async (req, res) => {
     const { reservationId } = req.params;
     requireValidId(reservationId);
 
-    // The reservation to delete
-    const deleted = await Reservation.findByIdAndDelete(reservationId);
-    if (!deleted) throw createError(404, 'Reservation not found');
-
-    await releaseSeats(deleted.date, deleted.people);
-
+    let deleted;
+    await mongoose.connection.transaction(async (session) => {
+        deleted = await Reservation.findOneAndDelete(
+            { _id: reservationId },
+            { session }
+        );
+        if (!deleted) throw createError(404, 'Reservation not found');   // aborts; not retried
+        await releaseSeats(deleted.date, deleted.people, session);
+    });
     res.json({ message: 'Reservation deleted successfully' });
 });
 

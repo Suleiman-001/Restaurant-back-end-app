@@ -11,27 +11,23 @@ function assertOnSlotGrid(date) {
     }
 }
 
-async function takeSeats(start, people) {
+async function takeSeats(start, people, session) {
     if (people > CAPACITY) throw createError(409, 'Party too large for online booking');
 
     // Step 1: make sure the slot document exists.
     try {
-        await Slot.updateOne({ start }, { $setOnInsert: { booked: 0 } }, { upsert: true });
+        await Slot.updateOne(
+            { start, booked: { $lte: CAPACITY - people } },
+            { $inc: { booked: people } },
+            { upsert: true, session }
+        );
     } catch (err) {
-        if (err.code !== 11000) throw err;
+        if (err.code === 11000) throw createError(409, 'Not enough availability at that time');
+        throw err;
     }
-
-    // Step 2: the atomic part: "if enough seats remain, take them" as one operation.
-    //if the condition fails, nothing matches and we get null back.
-    const slot = await Slot.findOneAndUpdate(
-        { start, booked: { $lte: CAPACITY - people } },
-        { $inc: { booked: people } },
-        { new: true }
-    );
-    if (!slot) throw createError(409, 'Not enough availability at that time');
 }
 
-async function releaseSeats(start, people) {
-    await Slot.updateOne({ start }, { $inc: { booked: -people } });
+async function releaseSeats(start, people, session) {
+    await Slot.updateOne({ start }, { $inc: { booked: -people } }, { session });
 }
 module.exports = { assertOnSlotGrid, takeSeats, releaseSeats };

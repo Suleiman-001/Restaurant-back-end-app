@@ -1,4 +1,5 @@
 const createError = require('http-errors');
+const mongoose = require('mongoose');
 const { TIMEZONE } = require("../config/booking.config");
 const { combineDateTime } = require("../utils/datetime");
 const { assertOnSlotGrid, takeSeats, releaseSeats } = require("./availability.service");
@@ -50,20 +51,11 @@ async function applyEdit(reservation, body) {
     const claim = sameSlot ? Math.max(newPeople - oldPeople, 0) : newPeople;
     const giveBack = sameSlot ? Math.max(oldPeople - newPeople, 0) : oldPeople;
 
-    if (claim > 0) await takeSeats(newDate, claim);   // the atomic "if seats remain" check
-
-    try {
-        await reservation.save();
-    } catch (err) {
-        if (claim > 0) await releaseSeats(newDate, claim);
-        throw err;
-    }
-
-    // Only after the save succeeded. If this fails, the slot stays slightly
-    // over-counted (safe) rather than double-booked (unsafe). Log it for reconciliation.
-    if (giveBack > 0) {
-        await releaseSeats(oldDate, giveBack).catch(err =>
-            console.error('Failed to release seats after editing a reservation:', err));
-    }
+    // Claim new seats, save, release old seats: all three commit together or not at all.
+    await mongoose.connection.transaction(async (session) => {
+        if (claim > 0) await takeSeats(newDate, claim, session);
+        await reservation.save({ session });
+        if (giveBack > 0) await releaseSeats(oldDate, giveBack, session);
+    });
 }
 module.exports = { applyEdit };
