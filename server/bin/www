@@ -1,33 +1,27 @@
-#!/usr/bin/env node
-
-/**
- * Module dependencies.
- */
-
-var app = require('../server');
-var debug = require('debug')('something:server');
 var http = require('http');
-
-/**
- * Get port from environment and store in Express.
- */
-
+var debug = require('debug')('something:server');
+var { redisClient } = require('../app/config/redis');
+var mongoose = require('mongoose');
 var port = normalizePort(process.env.PORT || '8080');
-app.set('port', port);
+var server;
 
-/**
- * Create HTTP server.
- */
+async function start() {
+  if (redisClient) {
+    await redisClient.connect();
+    console.log('Redis connected');
+  }
+  var app = require('../server');      // limiters (and their stores) are created here, after the connection
+  app.set('port', port);
+  server = http.createServer(app);
+  server.listen(port);
+  server.on('error', onError);
+  server.on('listening', onListening);
+}
 
-var server = http.createServer(app);
-
-/**
- * Listen on provided port, on all network interfaces.
- */
-
-server.listen(port);
-server.on('error', onError);
-server.on('listening', onListening);
+start().catch(function (err) {
+  console.error('Startup failed:', err.message);
+  process.exit(1);
+});
 
 /**
  * Normalize a port into a number, string, or false.
@@ -77,6 +71,36 @@ function onError(error) {
   }
 }
 
+var SHUTDOWN_TIMEOUT_MS = 10000;    // must be shorter than the container's stop grace period
+var shuttingDown = false;
+
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(signal + ' received, shutting down gracefully');
+
+  var forceExit = setTimeout(function () {
+    console.error('Shutdown timed out, forcing exit');
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS);
+  forceExit.unref();
+  if (!server) process.exit(0);          // signal arrived during startup
+  server.close(async function (err) {
+    if (err) console.error('Error closing HTTP server:', err);
+    try {
+      await mongoose.connection.close();
+      if (redisClient && redisClient.isOpen) await redisClient.close();
+      console.log('Shutdown complete');
+      process.exit(err ? 1 : 0);
+    } catch (e) {
+      console.error('Error closing database connection:', e);
+      process.exit(1);
+    }
+  })
+}
+
+process.on('SIGTERM', function () { shutdown('SIGTERM'); });   // Docker / Kubernetes
+process.on('SIGINT', function () { shutdown('SIGINT'); });     // Ctrl+C during npm start
 /**
  * Event listener for HTTP server "listening" event.
  */

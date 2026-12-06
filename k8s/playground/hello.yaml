@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello
+  namespace: amaken
+spec:
+  replicas: 2                     # desired state: 3 Pods
+  selector:
+    matchLabels:
+      app: hello                  # "the Pods I manage are the ones labelled app=hello"
+  template:                       # the blueprint for each Pod
+    metadata:
+      labels:
+        app: hello                # every Pod created gets this label…
+    spec:
+      containers:
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:stable-alpine
+          ports:
+            - containerPort: 8080
