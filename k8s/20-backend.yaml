@@ -5,8 +5,6 @@ metadata:
   namespace: amaken
   labels:
     app: backend
-  annotations:
-    kubernetes.io/change-cause: "backend 0.4.1: transactional seat accounting"
 spec:
   selector:
     app: backend
@@ -22,6 +20,8 @@ metadata:
   namespace: amaken
   labels:
     app: backend
+  annotations:
+    kubernetes.io/change-cause: "backend 0.5.0: ES256 access tokens"
 spec:
   replicas: 2
   strategy:
@@ -37,16 +37,25 @@ spec:
       labels:
         app: backend
     spec:
-      terminationGracePeriodSeconds: 30     # > your app's 10s shutdown timeout
+      terminationGracePeriodSeconds: 30
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
+        fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
+      volumes:                          # ← same column as securityContext
+        - name: jwt-signing-key
+          secret:
+            secretName: jwt-signing-key
+            defaultMode: 0440
+        - name: jwt-public-key
+          configMap:
+            name: jwt-public-key
       containers:
         - name: backend
-          image: amaken-backend:0.4.1
+          image: amaken-backend:0.5.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -56,6 +65,18 @@ spec:
                 name: backend-config
             - secretRef:
                 name: backend-secrets
+          env:
+            - name: JWT_PRIVATE_KEY_FILE
+              value: /etc/amaken/jwt/private/jwt-private.pem
+            - name: JWT_PUBLIC_KEY_FILE
+              value: /etc/amaken/jwt/public/jwt-public.pem
+          volumeMounts:
+            - name: jwt-signing-key
+              mountPath: /etc/amaken/jwt/private
+              readOnly: true
+            - name: jwt-public-key
+              mountPath: /etc/amaken/jwt/public
+              readOnly: true
           startupProbe:
             httpGet:
               path: /health/live

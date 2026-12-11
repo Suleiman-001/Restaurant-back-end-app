@@ -115,7 +115,7 @@ exports.refresh = wrap(async (req, res) => {
 
     const { userId, token: newToken } = await rotateRefreshToken(token);
 
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).populate('roles', 'name');
     if (!user) throw createError(401, 'User no longer exists');
 
     res.cookie(REFRESH_COOKIE, newToken, cookieOptions);

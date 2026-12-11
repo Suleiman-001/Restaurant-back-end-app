@@ -3,7 +3,7 @@ const createError = require('http-errors');
 const { DateTime } = require('luxon');
 const { TIMEZONE } = require('../config/booking.config');
 const { parsePagination } = require('../utils/pagination');
-
+const { attachUsers } = require('./userDirectory.service');
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function startOfRestaurantDay(value, name) {
@@ -33,14 +33,14 @@ async function paginatedList(baseFilter, query, { withUser = false } = {}) {
         if (to) filter.date.$lt = to.plus({ days: 1 }).toJSDate();
     }
 
-    let find = Reservation.find(filter)
+    const find = Reservation.find(filter)
         .sort({ date: 1, _id: 1 })
         .skip(skip)
         .limit(limit)
         .lean();
-    if (withUser) find = find.populate('user', 'username email');
 
-    const [data, total] = await Promise.all([find, Reservation.countDocuments(filter)]);
+    const [rows, total] = await Promise.all([find, Reservation.countDocuments(filter)]);
+    const data = withUser ? await attachUsers(rows) : rows;
     return { data, page, limit, total, totalPages: Math.ceil(total / limit) };
 }
 

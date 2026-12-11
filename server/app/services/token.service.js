@@ -10,11 +10,19 @@ const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 
 function signAccessToken(user) {
-    const sign = jwt.sign({ id: user.id, tv: user.tokenVersion }, config.secret, {
-        algorithm: 'HS256',
-        expiresIn: ACCESS_TTL_SECONDS
-    });
-    return sign
+    if (!user.populated('roles')) {
+        throw new Error('signAccessToken: user.roles must be populated');
+    }
+    return jwt.sign(
+        { roles: user.roles.map(r => r.name), tv: user.tokenVersion },
+        config.privateKey,
+        {
+            algorithm: config.algorithm,
+            expiresIn: ACCESS_TTL_SECONDS,
+            issuer: config.issuer,
+            audience: config.audience,
+            subject: user.id,
+        });
 }
 
 // Create a new refresh token. the raw value is returned ONCE; only its hash is stored.

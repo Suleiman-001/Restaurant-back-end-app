@@ -21,7 +21,8 @@ MONGO_APP_PASSWORD=$APP_PW
 EOF
 
 cat > secrets/backend.env <<EOF
-JWT_SECRET=$(rand 64)
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out secrets/jwt-private.pem
+openssl pkey -in secrets/jwt-private.pem -pubout -out secrets/jwt-public.pem
 DB_URL=mongodb://amaken_app:$APP_PW@mongo:27017/amaken
 REDIS_URL=redis://:$REDIS_PW@redis:6379
 EOF

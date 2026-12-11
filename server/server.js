@@ -1,6 +1,6 @@
 // If we're not in a production environment, load environment variables from a .env file
 if (process.env.NODE_ENV !== "production") {
-  require('dotenv').config();
+  require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 }
 
 const createError = require('http-errors');
@@ -18,6 +18,8 @@ const usersRouter = require('./app/routes/user.routes');
 const config = require('./app/config/env.config');
 const { errorHandler } = require('./app/middleware');
 const { redisClient } = require('./app/config/redis');
+
+//mongoose.set('debug', true);
 
 function limiterStore(name) {
   if (!redisClient) return undefined;            // default: in-memory store
@@ -64,7 +66,7 @@ const signupLimiter = rateLimit({
 });
 
 const dbUrl = config.dbUrl;
-//const dbUrl = 'mongodb://mongo:27017/amaken'
+//const dbUrl = 'mongodb://localhost:27017/amaken?replicaSet=rs0'
 mongoose.connect(dbUrl)
   .then(() => console.log('Database connected'))
   .catch(err => {

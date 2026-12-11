@@ -7,6 +7,7 @@ const { TIMEZONE } = require('../config/booking.config');
 const { paginatedList } = require('../services/paginatedList.service');
 const { applyEdit } = require('../services/applyEdit.service');
 const { combineDateTime } = require('../utils/datetime');
+const { attachUsers } = require('../services/userDirectory.service');
 
 const ALLOWED_FIELDS = ['name', 'date', 'people', 'phoneNumber', 'email', 'event'];
 
@@ -103,10 +104,11 @@ module.exports.showReservationAdmin = wrap(async (req, res) => {
     const { reservationId } = req.params;
     requireValidId(reservationId);
 
-    const reservation = await Reservation.findOne({ _id: reservationId }).lean().populate('user', 'username email');
+    const reservation = await Reservation.findById(reservationId).lean();
     if (!reservation) throw createError(404, 'Reservation not found');
 
-    res.json(reservation);
+    const [withUser] = await attachUsers([reservation]);
+    res.json(withUser);
 });
 
 module.exports.editReservationAdmin = wrap(async (req, res) => {
